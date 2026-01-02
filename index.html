@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>世界の国旗クイズ（ISO完全版）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{
+  font-family:sans-serif;
+  background:#f0f8ff;
+  display:flex;
+  justify-content:center;
+  padding:20px;
+}
+.container{
+  width:100%;
+  max-width:420px;
+  text-align:center;
+}
+select,button{
+  width:100%;
+  max-width:300px;
+  margin:8px auto;
+  padding:10px;
+  font-size:16px;
+  border-radius:8px;
+  border:none;
+}
+button{background:#4caf50;color:white;cursor:pointer;}
+.flag{
+  width:200px;
+  border:2px solid #ccc;
+  margin:15px auto;
+}
+.result{
+  font-size:18px;
+  font-weight:bold;
+  height:1.6em;
+}
+#restart,#back{background:#2196f3;display:none;}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1 id="title">🌍 世界の国旗クイズ</h1>
+
+<div id="setup">
+<select id="category">
+  <option value="all">全世界ランダム</option>
+  <option value="asia">アジア</option>
+  <option value="europe">ヨーロッパ</option>
+  <option value="africa">アフリカ</option>
+  <option value="americas">アメリカ</option>
+  <option value="oceania">オセアニア</option>
+</select>
+<button onclick="start()">スタート！</button>
+</div>
+
+<img id="flag" class="flag" style="display:none">
+<div id="options"></div>
+<div id="result" class="result"></div>
+
+<button id="restart" onclick="start()">もう一度</button>
+<button id="back" onclick="backToMenu()">戻る</button>
+
+<script>
+const QUESTION_COUNT = 10;
+
+/* ===== ISO 3166-1 正式国データ（地域別） ===== */
+const regions = {
+  asia:[
+    {name:"日本",code:"jp"},{name:"中国",code:"cn"},{name:"韓国",code:"kr"},
+    {name:"北朝鮮",code:"kp"},{name:"モンゴル",code:"mn"},{name:"インド",code:"in"},
+    {name:"パキスタン",code:"pk"},{name:"バングラデシュ",code:"bd"},{name:"ネパール",code:"np"},
+    {name:"スリランカ",code:"lk"},{name:"タイ",code:"th"},{name:"ベトナム",code:"vn"},
+    {name:"カンボジア",code:"kh"},{name:"ラオス",code:"la"},{name:"ミャンマー",code:"mm"},
+    {name:"マレーシア",code:"my"},{name:"シンガポール",code:"sg"},{name:"インドネシア",code:"id"},
+    {name:"フィリピン",code:"ph"},{name:"ブルネイ",code:"bn"},{name:"東ティモール",code:"tl"},
+    {name:"アフガニスタン",code:"af"},{name:"イラン",code:"ir"},{name:"イラク",code:"iq"},
+    {name:"サウジアラビア",code:"sa"},{name:"イスラエル",code:"il"},{name:"ヨルダン",code:"jo"},
+    {name:"レバノン",code:"lb"},{name:"クウェート",code:"kw"},{name:"カタール",code:"qa"},
+    {name:"アラブ首長国連邦",code:"ae"},{name:"オマーン",code:"om"},{name:"イエメン",code:"ye"},
+    {name:"カザフスタン",code:"kz"},{name:"ウズベキスタン",code:"uz"},{name:"トルクメニスタン",code:"tm"},
+    {name:"キルギス",code:"kg"},{name:"タジキスタン",code:"tj"}
+  ],
+  europe:[
+    {name:"イギリス",code:"gb"},{name:"フランス",code:"fr"},{name:"ドイツ",code:"de"},
+    {name:"イタリア",code:"it"},{name:"スペイン",code:"es"},{name:"ポルトガル",code:"pt"},
+    {name:"オランダ",code:"nl"},{name:"ベルギー",code:"be"},{name:"ルクセンブルク",code:"lu"},
+    {name:"スイス",code:"ch"},{name:"オーストリア",code:"at"},{name:"ポーランド",code:"pl"},
+    {name:"チェコ",code:"cz"},{name:"スロバキア",code:"sk"},{name:"ハンガリー",code:"hu"},
+    {name:"スロベニア",code:"si"},{name:"クロアチア",code:"hr"},{name:"セルビア",code:"rs"},
+    {name:"モンテネグロ",code:"me"},{name:"北マケドニア",code:"mk"},{name:"アルバニア",code:"al"},
+    {name:"ギリシャ",code:"gr"},{name:"ブルガリア",code:"bg"},{name:"ルーマニア",code:"ro"},
+    {name:"モルドバ",code:"md"},{name:"ウクライナ",code:"ua"},{name:"ベラルーシ",code:"by"},
+    {name:"ロシア",code:"ru"},{name:"リトアニア",code:"lt"},{name:"ラトビア",code:"lv"},
+    {name:"エストニア",code:"ee"},{name:"フィンランド",code:"fi"},{name:"スウェーデン",code:"se"},
+    {name:"ノルウェー",code:"no"},{name:"デンマーク",code:"dk"},{name:"アイスランド",code:"is"},
+    {name:"アイルランド",code:"ie"},{name:"マルタ",code:"mt"},{name:"サンマリノ",code:"sm"},
+    {name:"リヒテンシュタイン",code:"li"},{name:"アンドラ",code:"ad"},{name:"モナコ",code:"mc"},
+    {name:"バチカン",code:"va"}
+  ],
+  africa:[
+    {name:"エジプト",code:"eg"},{name:"モロッコ",code:"ma"},{name:"アルジェリア",code:"dz"},
+    {name:"チュニジア",code:"tn"},{name:"リビア",code:"ly"},{name:"ナイジェリア",code:"ng"},
+    {name:"ガーナ",code:"gh"},{name:"セネガル",code:"sn"},{name:"ケニア",code:"ke"},
+    {name:"タンザニア",code:"tz"},{name:"ウガンダ",code:"ug"},{name:"エチオピア",code:"et"},
+    {name:"ソマリア",code:"so"},{name:"南アフリカ",code:"za"},{name:"ジンバブエ",code:"zw"},
+    {name:"ザンビア",code:"zm"},{name:"モザンビーク",code:"mz"},{name:"ナミビア",code:"na"},
+    {name:"ボツワナ",code:"bw"},{name:"マダガスカル",code:"mg"},{name:"カメルーン",code:"cm"},
+    {name:"コートジボワール",code:"ci"},{name:"マリ",code:"ml"},{name:"ブルキナファソ",code:"bf"},
+    {name:"ニジェール",code:"ne"},{name:"チャド",code:"td"},{name:"中央アフリカ共和国",code:"cf"},
+    {name:"コンゴ民主共和国",code:"cd"},{name:"コンゴ共和国",code:"cg"},{name:"ガボン",code:"ga"},
+    {name:"赤道ギニア",code:"gq"},{name:"ルワンダ",code:"rw"},{name:"ブルンジ",code:"bi"},
+    {name:"スーダン",code:"sd"},{name:"南スーダン",code:"ss"}
+  ],
+  americas:[
+    {name:"アメリカ合衆国",code:"us"},{name:"カナダ",code:"ca"},{name:"メキシコ",code:"mx"},
+    {name:"グアテマラ",code:"gt"},{name:"ホンジュラス",code:"hn"},{name:"エルサルバドル",code:"sv"},
+    {name:"ニカラグア",code:"ni"},{name:"コスタリカ",code:"cr"},{name:"パナマ",code:"pa"},
+    {name:"キューバ",code:"cu"},{name:"ジャマイカ",code:"jm"},{name:"ハイチ",code:"ht"},
+    {name:"ドミニカ共和国",code:"do"},{name:"コロンビア",code:"co"},{name:"ベネズエラ",code:"ve"},
+    {name:"エクアドル",code:"ec"},{name:"ペルー",code:"pe"},{name:"ボリビア",code:"bo"},
+    {name:"チリ",code:"cl"},{name:"アルゼンチン",code:"ar"},{name:"ウルグアイ",code:"uy"},
+    {name:"パラグアイ",code:"py"},{name:"ブラジル",code:"br"},{name:"スリナム",code:"sr"},
+    {name:"ガイアナ",code:"gy"}
+  ],
+  oceania:[
+    {name:"オーストラリア",code:"au"},{name:"ニュージーランド",code:"nz"},{name:"パプアニューギニア",code:"pg"},
+    {name:"ソロモン諸島",code:"sb"},{name:"フィジー",code:"fj"},{name:"サモア",code:"ws"},
+    {name:"トンガ",code:"to"},{name:"バヌアツ",code:"vu"},{name:"キリバス",code:"ki"},
+    {name:"ナウル",code:"nr"},{name:"マーシャル諸島",code:"mh"},{name:"ミクロネシア連邦",code:"fm"},
+    {name:"パラオ",code:"pw"},{name:"ツバル",code:"tv"}
+  ]
+};
+
+/* 全世界配列 */
+regions.all = Object.values(regions).flat();
+
+/* ===== クイズロジック ===== */
+let quiz=[], index=0, score=0, lock=false;
+
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+}
+
+function buildQuestions(base){
+  const res=[];
+  while(res.length<QUESTION_COUNT){
+    shuffle(base);
+    for(const c of base){
+      if(res.length<QUESTION_COUNT && !res.includes(c)){
+        res.push(c);
+      }
+    }
+  }
+  return res;
+}
+
+function start(){
+  const cat=document.getElementById("category").value;
+  quiz=buildQuestions(cat==="all"?regions.all:regions[cat]);
+  index=0; score=0;
+  document.getElementById("setup").style.display="none";
+  document.getElementById("title").style.display="none";
+  document.getElementById("flag").style.display="block";
+  document.getElementById("restart").style.display="none";
+  document.getElementById("back").style.display="block";
+  showQuestion();
+}
+
+function showQuestion(){
+  lock=false;
+  if(index>=QUESTION_COUNT){finish();return;}
+  document.getElementById("result").textContent="";
+  const q=quiz[index];
+  document.getElementById("flag").src=`https://flagcdn.com/w320/${q.code}.png`;
+
+  let opts=[q.name];
+  while(opts.length<4){
+    const r=regions.all[Math.floor(Math.random()*regions.all.length)].name;
+    if(!opts.includes(r)) opts.push(r);
+  }
+  shuffle(opts);
+
+  const box=document.getElementById("options");
+  box.innerHTML="";
+  opts.forEach(o=>{
+    const b=document.createElement("button");
+    b.textContent=o;
+    b.onclick=()=>answer(o,q.name);
+    box.appendChild(b);
+  });
+}
+
+function answer(sel,ans){
+  if(lock)return;
+  lock=true;
+  const r=document.getElementById("result");
+  if(sel===ans){score+=10; r.textContent="⭕ 正解！";}
+  else{r.textContent=`❌ 不正解… 正解は「${ans}」`;}
+  setTimeout(()=>{index++; showQuestion();},1000);
+}
+
+function finish(){
+  document.getElementById("flag").style.display="none";
+  document.getElementById("options").innerHTML="";
+  const title=score===100?"🌈 世界王":score>=90?"🏆 国旗マスター":score>=70?"🥈 国旗博士":score>=50?"🥉 見習い探検家":"🌱 これから";
+  document.getElementById("result").textContent=`スコア：${score}点 ／ 称号：${title}`;
+  document.getElementById("restart").style.display="block";
+}
+
+function backToMenu(){
+  document.getElementById("setup").style.display="block";
+  document.getElementById("title").style.display="block";
+  document.getElementById("flag").style.display="none";
+  document.getElementById("options").innerHTML="";
+  document.getElementById("result").textContent="";
+  document.getElementById("restart").style.display="none";
+  document.getElementById("back").style.display="none";
+}
+
+</script>
+
+</div>
+</body>
+</html>
